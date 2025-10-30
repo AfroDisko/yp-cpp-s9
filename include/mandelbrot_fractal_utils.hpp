@@ -8,29 +8,29 @@ namespace mandelbrot {
 using Complex = std::complex<double>;
 
 struct ViewPort {
-    double x_min{-2.5};
-    double x_max{1.5};
-    double y_min{-2.0};
-    double y_max{2.0};
+    double x_min = -2.5;
+    double x_max = 1.5;
+    double y_min = -2.;
+    double y_max = 2.;
 
-    [[nodiscard]] constexpr double width() const noexcept { return x_max - x_min; }
-    [[nodiscard]] constexpr double height() const noexcept { return y_max - y_min; }
+    [[nodiscard]] double width() const noexcept { return x_max - x_min; }
+    [[nodiscard]] double height() const noexcept { return y_max - y_min; }
 };
 
 struct RgbColor {
-    std::uint8_t r;
-    std::uint8_t g;
-    std::uint8_t b;
+    uint8_t r = 0;
+    uint8_t g = 0;
+    uint8_t b = 0;
 };
 
 struct RgbColors {
     RgbColors() = delete;
 
-    inline static constexpr RgbColor BLACK = RgbColor{0, 0, 0};
+    static constexpr RgbColor BLACK = RgbColor{};
 };
 
-[[nodiscard]] constexpr std::uint32_t CalculateIterationsForPoint(const Complex &c, std::uint32_t max_iterations,
-                                                                  double escape_radius) noexcept {
+[[nodiscard]] constexpr uint32_t CalculateIterationsForPoint(const Complex &c, std::uint32_t max_iterations,
+                                                             double escape_radius) noexcept {
 
     Complex z{0.0, 0.0};
     const double escape_radius_squared = escape_radius * escape_radius;
@@ -44,23 +44,19 @@ struct RgbColors {
     return max_iterations;
 }
 
-[[nodiscard]] constexpr Complex Pixel2DToComplex(std::uint32_t x, std::uint32_t y, const ViewPort &viewport,
-                                                 const std::uint32_t screen_width,
-                                                 const std::uint32_t screen_height) noexcept {
+[[nodiscard]] constexpr Complex Pixel2DToComplex(uint32_t x, uint32_t y, const ViewPort &viewport,
+                                                 uint32_t screen_width, uint32_t screen_height) noexcept {
 
     const double real = viewport.x_min + (static_cast<double>(x) / screen_width) * viewport.width();
-    const double imag = viewport.y_min + (static_cast<double>(y) / screen_height) * viewport.height();
+    const double imag = viewport.y_max - (static_cast<double>(y) / screen_height) * viewport.height();
     return Complex{real, imag};
 }
 
-[[nodiscard]] constexpr RgbColor IterationsToColor(std::uint32_t iterations, std::uint32_t max_iterations) noexcept {
-
-    // Точка принадлежит множеству Мандельброта
+[[nodiscard]] constexpr RgbColor IterationsToColor(uint32_t iterations, uint32_t max_iterations) noexcept {
     if (iterations == max_iterations) {
         return RgbColors::BLACK;
     }
 
-    // Переводим количество итераций в RGB цвет
     const double hue = (360.0 * iterations) / max_iterations;
     const double saturation = 1.0;
     const double value = 1.0;
@@ -96,9 +92,9 @@ struct RgbColors {
         b = x;
     }
 
-    const auto red = static_cast<std::uint8_t>((r + m) * 255);
-    const auto green = static_cast<std::uint8_t>((g + m) * 255);
-    const auto blue = static_cast<std::uint8_t>((b + m) * 255);
+    const auto red = static_cast<uint8_t>((r + m) * 255);
+    const auto green = static_cast<uint8_t>((g + m) * 255);
+    const auto blue = static_cast<uint8_t>((b + m) * 255);
 
     return RgbColor{red, green, blue};
 }

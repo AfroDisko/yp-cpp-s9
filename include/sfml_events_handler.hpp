@@ -7,6 +7,7 @@
 
 class SfmlEventHandler {
 public:
+    using sender_concept = stdexec::sender_t;
 
     template <typename Receiver>
     struct OperationState {
@@ -21,21 +22,57 @@ public:
         template <typename R>
         explicit OperationState(R &&r, sf::RenderWindow &window, RenderSettings render_settings, AppState &state,
                                 sf::Clock &zoom_clock)
-            : receiver_{std::forward<R>(r)}, window_{window}, render_settings_{render_settings}, state_{state},
+            : receiver_{std::move(r)}, window_{window}, render_settings_{render_settings}, state_{state},
               zoom_clock_{zoom_clock} {}
 
-        
-        /* Ваш код здесь  */
+        void start() noexcept {
+            HandleEvents();
+            if (state_.should_exit || state_.need_rerender) {
+                stdexec::set_value(std::move(receiver_));
+            }
+        }
 
     private:
         void HandleEvents() {
             sf::Event event;
-            while (window_.pollEvent(event)) {
+            while (window_.isOpen()) {
+                window_.pollEvent(event);
                 switch (event.type) {
-
-                /* Ваш код здесь  */
-
+                case sf::Event::Closed: {
+                    state_.should_exit = true;
+                    break;
+                }
+                case sf::Event::Resized: {
+                    if (event.size.width != render_settings_.width || event.size.height != render_settings_.height) {
+                        state_.need_rerender = true;
+                        render_settings_.height = event.size.height;
+                        render_settings_.width = event.size.width;
+                        break;
+                    }
+                }
+                case sf::Event::MouseWheelMoved: {
+                    HandleContinuousZoom();
+                    state_.need_rerender = true;
+                    break;
+                }
+                case sf::Event::MouseButtonPressed: {
+                    state_.left_mouse_pressed = event.mouseButton.button == sf::Mouse::Left;
+                    state_.right_mouse_pressed = event.mouseButton.button == sf::Mouse::Right;
+                    break;
+                }
+                case sf::Event::MouseButtonReleased: {
+                    if (event.mouseButton.button == sf::Mouse::Left) {
+                        state_.left_mouse_pressed = false;
+                    }
+                    if (event.mouseButton.button == sf::Mouse::Right) {
+                        state_.right_mouse_pressed = false;
+                    }
+                    break;
+                }
                 default:
+                    break;
+                }
+                if (state_.should_exit || state_.need_rerender) {
                     break;
                 }
             }
@@ -66,17 +103,28 @@ public:
             const double new_width = state_.viewport.width() * zoom_factor;
             const double new_height = state_.viewport.height() * zoom_factor;
 
-            /* Ваш код обновления state_ здесь  */
+            state_.viewport.x_min = target_x - 0.5 * new_width;
+            state_.viewport.y_min = target_y - 0.5 * new_height;
+            state_.viewport.x_max = target_x + 0.5 * new_width;
+            state_.viewport.y_max = target_y + 0.5 * new_height;
         }
     };
 
     SfmlEventHandler(sf::RenderWindow &window, RenderSettings render_settings, AppState &state, sf::Clock &zoom_clock)
         : window_{window}, render_settings_{render_settings}, state_{state}, zoom_clock_{zoom_clock} {}
 
-    /* Ваш код здесь  */
+    template <typename Receiver>
+    auto connect(Receiver &&receiver) const {
+        return OperationState<Receiver>(std::move(receiver), window_, render_settings_, state_, zoom_clock_);
+    }
+
+    template <typename Env>
+    auto get_completion_signatures(Env &&) const {
+        return stdexec::completion_signatures<stdexec::set_value_t(), stdexec::set_error_t(std::exception_ptr),
+                                              stdexec::set_error_t(std::error_code)>{};
+    }
 
 private:
-
     sf::RenderWindow &window_;
     RenderSettings render_settings_;
     AppState &state_;
